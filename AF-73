@@ -1,0 +1,91 @@
+--// ⚡ LAG FIX (Lite Clean) – REMOVE EFFECTS ONLY
+--// Giữ decal/texture, xóa hiệu ứng (khói, lửa, particle...)
+--// Thêm watermark "AF-73" góc phải trên
+
+local Services = setmetatable({}, {
+    __index = function(_, k) return game:GetService(k) end
+})
+
+local Lighting = Services.Lighting
+local Workspace = Services.Workspace
+local Players = Services.Players
+local CoreGui = Services.CoreGui
+
+-- Safe pcall
+local function safe(f, ...)
+    local ok, err = pcall(f, ...)
+    if not ok then warn("[LagFix] ", err) end
+end
+
+-- Danh sách class cần xóa
+local DELETE_CLASSES = {
+    ParticleEmitter = true,
+    Trail = true,
+    Beam = true,
+    Smoke = true,
+    Fire = true,
+    Sparkles = true,
+    Explosion = true,
+    Highlight = true,
+}
+
+-- Tắt đèn
+local DISABLE_CLASSES = {
+    PointLight = true,
+    SpotLight = true,
+    SurfaceLight = true,
+}
+
+-- Xử lý instance
+local function scrub(inst)
+    local className = inst.ClassName
+    if DELETE_CLASSES[className] then
+        safe(function() inst:Destroy() end)
+        return
+    end
+
+    if DISABLE_CLASSES[className] then
+        safe(function() inst.Enabled = false end)
+    end
+
+    if inst:IsA("PostEffect") then
+        safe(function() inst:Destroy() end)
+    end
+end
+
+-- Quét toàn map
+for _, v in ipairs(game:GetDescendants()) do
+    scrub(v)
+end
+
+-- Theo dõi thêm object mới
+game.DescendantAdded:Connect(scrub)
+
+-- Xóa post-processing khi Lighting bị thêm lại
+Lighting.ChildAdded:Connect(function(c)
+    if c:IsA("PostEffect") or c:IsA("Sky") or c:IsA("Atmosphere") then
+        safe(function() c:Destroy() end)
+    end
+end)
+
+-- Watermark AF-73
+do
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "LagFixWatermark"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.Parent = CoreGui
+
+    local TextLabel = Instance.new("TextLabel")
+    TextLabel.Size = UDim2.new(0, 150, 0, 30)
+    TextLabel.Position = UDim2.new(1, -160, 0, 10) -- góc phải trên
+    TextLabel.AnchorPoint = Vector2.new(0, 0)
+    TextLabel.BackgroundTransparency = 1
+    TextLabel.Text = "AF-73"
+    TextLabel.TextColor3 = Color3.new(1, 1, 1)
+    TextLabel.TextStrokeTransparency = 0
+    TextLabel.Font = Enum.Font.SourceSansBold
+    TextLabel.TextSize = 22
+    TextLabel.Parent = ScreenGui
+end
+
+print("[LagFix] Lite mode ON ✅ (effects removed, decal kept)")
